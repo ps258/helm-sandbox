@@ -1017,7 +1017,11 @@ function configurePortalProvider {
   fi
   token=$(kubectl logs -n $NAMESPACE job/$job | grep -o '{.*}' | jq -r '.data.api_token // empty' 2>/dev/null | head -1)
   if [[ -z $token ]]; then
-    echo "[WARN]No API token in the log of $job. Portal provider not configured"
+    echo "[INFO]No API token in the log of $job, reading it from the portal admin's profile page"
+    token=$(getPortalTokenFromProfile "http://$IP:$(getPortalPort)")
+  fi
+  if [[ -z $token ]]; then
+    echo "[WARN]Could not get the portal admin's API token. Portal provider not configured"
     return 1
   fi
   kubectl get configmap sandbox-details -n $NAMESPACE -o yaml | yq '.data.HSBX_PORTAL_TOKEN = "'$token'"' | kubectl apply -f - > /dev/null
@@ -1043,6 +1047,35 @@ function configurePortalProvider {
   done
   echo "[WARN]Portal provider not configured. Last response: $response"
   return 1
+}
+
+# Print the portal admin's API token by logging in as $ADMIN_EMAIL and reading it from the admin
+# profile page, for when the bootstrap job's log does not carry it. Prints nothing on failure.
+# The profile page is the admin UI, not a documented API, so each candidate is checked before use.
+function getPortalTokenFromProfile {
+  typeset portalURL="$1"
+  typeset jar
+  typeset code
+  typeset candidate
+  typeset token
+
+  jar=$(mktemp)
+  curl -s -c $jar -b $jar -o /dev/null $portalURL/auth/password/login > /dev/null
+  code=$(curl -s -c $jar -b $jar -o /dev/null -w '%{http_code}' \
+    --data-urlencode "login=$ADMIN_EMAIL" --data-urlencode "password=$ADMIN_PASSWORD" $portalURL/auth/password/login)
+  if [[ $code == 302 ]]; then
+    for candidate in $(curl -s -c $jar -b $jar $portalURL/admin/admin_profile |
+      grep -oE 'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+' | sort -u); do
+      if [[ $(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: $candidate" $portalURL/portal-api/users) == 200 ]]; then
+        token=$candidate
+        break
+      fi
+    done
+  else
+    echo "[WARN]Portal login as $ADMIN_EMAIL failed with HTTP $code" 1>&2
+  fi
+  rm -f $jar
+  echo $token
 }
 
 function getPortalToken {
