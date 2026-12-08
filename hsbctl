@@ -2226,6 +2226,7 @@ if [[ $# -gt 0 ]]; then
         setExtraEnvsGateway TYK_GW_ENABLEJSVM true
         setExtraEnvsGateway TYK_GW_BUNDLEBASEURL $HSBX_GATE_BUNDLEBASEDIR
         setExtraEnvsDashboard TYK_DB_SECURITY_CSRFALLOWMISSINGORIGIN true
+        setExtraEnvsDashboard TYK_DB_FORCEAPIDEFAULTS false
         # setup redis and save the passwords
         deployRedis
         # deploy a general purpose container with useful tools for debugging
