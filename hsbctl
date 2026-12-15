@@ -561,18 +561,22 @@ function getNamespaceNames {
   typeset namespaces
   typeset namespace
   namespaces=''
-  for namespace in $*; do
-    if ! namespaceExists $namespace; then
-      if ! echo $namespace | grep -q hsandbox- ; then
-        namespaces="$namespaces hsandbox-$namespace"
+  if [[ $1 == "all" ]]; then
+    getAllSandboxes
+  else
+    for namespace in $*; do
+      if ! namespaceExists $namespace; then
+        if ! echo $namespace | grep -q hsandbox- ; then
+          namespaces="$namespaces hsandbox-$namespace"
+        else
+          namespaces="$namespaces $namespace"
+        fi
       else
         namespaces="$namespaces $namespace"
       fi
-    else
-      namespaces="$namespaces $namespace"
-    fi
-  done
-  echo $namespaces
+    done
+    echo $namespaces
+  fi
 }
 
 # read the versions file and create an array of associated versions
@@ -2212,7 +2216,7 @@ if [[ $# -gt 0 ]]; then
           if [[ -n $HSBX_DEVPORTAL_VERS ]]; then
             echo -n ", EDP $HSBX_DEVPORTAL_VERS"
           fi
-          echo
+          echo ", Chart $HSBX_CHART"
         else
           echo "[FATAL]Unable to find '$sandboxVersion' in '$VERSIONFILE'"
           exit 1
